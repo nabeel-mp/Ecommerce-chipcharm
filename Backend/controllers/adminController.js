@@ -13,7 +13,6 @@ const getDashboard = asyncHandler(async (req, res) => {
     totalProducts,
     totalUsers,
     pendingOrders,
-    newWholesaleInquiries,
   ] = await Promise.all([
     Order.countDocuments(),
     Order.aggregate([
@@ -23,46 +22,43 @@ const getDashboard = asyncHandler(async (req, res) => {
     Product.countDocuments({ isActive: true }),
     User.countDocuments({ role: 'user' }),
     Order.countDocuments({ orderStatus: 'placed' }),
-    Wholesale.countDocuments({ status: 'new' }),
   ]);
 
-  // Revenue chart (last 7 days)
-  const revenueChart = await Order.aggregate([
+  // NEW: Profit/Sales based on Month (Current Year)
+  const currentYear = new Date().getFullYear();
+  const monthlyProfit = await Order.aggregate([
     {
       $match: {
         paymentStatus: 'paid',
-        createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
-      },
+        createdAt: { 
+          $gte: new Date(`${currentYear}-01-01`), 
+          $lte: new Date(`${currentYear}-12-31`) 
+        }
+      }
     },
     {
       $group: {
-        _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-        revenue: { $sum: '$pricing.total' },
-        orders: { $sum: 1 },
-      },
+        _id: { $month: "$createdAt" },
+        sales: { $sum: 1 },
+        profit: { $sum: "$pricing.total" }
+      }
     },
-    { $sort: { _id: 1 } },
+    { $sort: { "_id": 1 } }
   ]);
 
-  // Top products by order count
-  const topProducts = await Order.aggregate([
-    { $unwind: '$items' },
-    { $group: { _id: '$items.product', name: { $first: '$items.name' }, totalSold: { $sum: '$items.quantity' } } },
-    { $sort: { totalSold: -1 } },
-    { $limit: 5 },
-  ]);
+  // Map month numbers to names
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const formattedMonthlyProfit = monthlyProfit.map(item => ({
+    month: monthNames[item._id - 1],
+    sales: item.sales,
+    profit: item.profit
+  }));
 
-  // Recent orders
   const recentOrders = await Order.find()
     .sort({ createdAt: -1 })
     .limit(10)
     .populate('user', 'name email')
     .select('orderNumber pricing.total orderStatus paymentStatus createdAt user');
-
-  // Order status breakdown
-  const orderStatusBreakdown = await Order.aggregate([
-    { $group: { _id: '$orderStatus', count: { $sum: 1 } } },
-  ]);
 
   res.json({
     success: true,
@@ -73,12 +69,9 @@ const getDashboard = asyncHandler(async (req, res) => {
         totalProducts,
         totalUsers,
         pendingOrders,
-        newWholesaleInquiries,
       },
-      revenueChart,
-      topProducts,
+      monthlyProfit: formattedMonthlyProfit,
       recentOrders,
-      orderStatusBreakdown,
     },
   });
 });

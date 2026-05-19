@@ -34,11 +34,6 @@ const cartSchema = new mongoose.Schema(
       unique: true,
     },
     items: [cartItemSchema],
-    appliedCoupon: {
-      code: String,
-      discountType: { type: String, enum: ['percentage', 'fixed'] },
-      discountValue: Number,
-    },
   },
   {
     timestamps: true,

@@ -2,7 +2,6 @@ const asyncHandler = require('express-async-handler');
 const Order = require('../models/Order');
 const Cart = require('../models/Cart');
 const Product = require('../models/Product');
-const Coupon = require('../models/Coupon');
 const { calculateOrderPricing } = require('../utils/helpers');
 const { sendOrderConfirmationEmail } = require('../utils/emailService');
 
@@ -10,7 +9,7 @@ const { sendOrderConfirmationEmail } = require('../utils/emailService');
 // @desc   Place new order
 // @access Private + Verified
 const placeOrder = asyncHandler(async (req, res) => {
-  const { shippingAddress, paymentMethod, deliveryInstructions, couponCode } = req.body;
+  const { shippingAddress, paymentMethod, deliveryInstructions } = req.body;
 
   if (!shippingAddress || !paymentMethod) {
     res.status(400); throw new Error('Shipping address and payment method are required.');
@@ -45,23 +44,8 @@ const placeOrder = asyncHandler(async (req, res) => {
     });
   }
 
-  // Coupon
-  let couponData = null;
-  let appliedCoupon = null;
-  if (couponCode) {
-    const coupon = await Coupon.findOne({ code: couponCode.toUpperCase() });
-    if (coupon && coupon.isValid()) {
-      const userUsage = coupon.usedBy.filter((u) => u.user.toString() === req.user._id.toString()).length;
-      if (userUsage < coupon.userUsageLimit) {
-        couponData = coupon;
-        appliedCoupon = { code: coupon.code, discountAmount: 0 };
-      }
-    }
-  }
-
   // Pricing
-  const pricing = calculateOrderPricing(orderItems, couponData);
-  if (appliedCoupon) appliedCoupon.discountAmount = pricing.discount;
+  const pricing = calculateOrderPricing(orderItems);
 
   // Create order
   const order = await Order.create({
@@ -70,7 +54,6 @@ const placeOrder = asyncHandler(async (req, res) => {
     shippingAddress,
     deliveryInstructions,
     pricing,
-    coupon: appliedCoupon,
     paymentMethod,
     paymentStatus: paymentMethod === 'cod' ? 'pending' : 'pending',
     orderStatus: 'placed',
@@ -85,16 +68,8 @@ const placeOrder = asyncHandler(async (req, res) => {
     );
   }
 
-  // Update coupon usage
-  if (couponData) {
-    await Coupon.findByIdAndUpdate(couponData._id, {
-      $inc: { usedCount: 1 },
-      $push: { usedBy: { user: req.user._id } },
-    });
-  }
-
   // Clear cart
-  await Cart.findOneAndUpdate({ user: req.user._id }, { items: [], appliedCoupon: undefined });
+  await Cart.findOneAndUpdate({ user: req.user._id }, { items: [] });
 
   // Send email
   try {
@@ -166,16 +141,6 @@ const cancelOrder = asyncHandler(async (req, res) => {
     await Product.findOneAndUpdate(
       { _id: item.product, 'variants._id': item.variantId },
       { $inc: { 'variants.$.stock': item.quantity } }
-    );
-  }
-
-  if (order.coupon && order.coupon.code) {
-    await Coupon.findOneAndUpdate(
-      { code: order.coupon.code },
-      { 
-        $inc: { usedCount: -1 },
-        $pull: { usedBy: { user: req.user._id } } 
-      }
     );
   }
 

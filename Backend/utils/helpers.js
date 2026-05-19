@@ -35,27 +35,14 @@ const calculateShipping = (subtotal) => {
 };
 
 // ─── Calculate order pricing ──────────────────────────────────────────────────
-const calculateOrderPricing = (items, coupon = null) => {
+const calculateOrderPricing = (items) => {
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const shippingCharge = calculateShipping(subtotal);
   const tax = 0; // Inclusive for now
 
-  let discount = 0;
-  if (coupon) {
-    if (coupon.discountType === 'percentage') {
-      discount = (subtotal * coupon.discountValue) / 100;
-      if (coupon.maximumDiscount) {
-        discount = Math.min(discount, coupon.maximumDiscount);
-      }
-    } else {
-      discount = coupon.discountValue;
-    }
-    discount = Math.min(discount, subtotal);
-  }
+  const total = subtotal + shippingCharge + tax;
 
-  const total = subtotal + shippingCharge - discount + tax;
-
-  return { subtotal, shippingCharge, discount, tax, total: Math.max(total, 0) };
+  return { subtotal, shippingCharge, tax, total: Math.max(total, 0) };
 };
 
 // ─── Pagination helper ────────────────────────────────────────────────────────

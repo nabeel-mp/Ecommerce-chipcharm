@@ -42,13 +42,8 @@ const orderSchema = new mongoose.Schema(
     pricing: {
       subtotal: { type: Number, required: true },
       shippingCharge: { type: Number, default: 0 },
-      discount: { type: Number, default: 0 },
       tax: { type: Number, default: 0 },
       total: { type: Number, required: true },
-    },
-    coupon: {
-      code: String,
-      discountAmount: Number,
     },
     paymentMethod: {
       type: String,
@@ -93,7 +88,6 @@ orderSchema.pre('save', async function (next) {
 
 // ─── Index ────────────────────────────────────────────────────────────────────
 orderSchema.index({ user: 1, createdAt: -1 });
-orderSchema.index({ orderNumber: 1 });
 orderSchema.index({ orderStatus: 1 });
 
 module.exports = mongoose.model('Order', orderSchema);
