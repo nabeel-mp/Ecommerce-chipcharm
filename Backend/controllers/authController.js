@@ -160,10 +160,13 @@ const login = asyncHandler(async (req, res) => {
 // @desc   Logout user
 // @access Private
 const logout = asyncHandler(async (req, res) => {
-  res.cookie('token', '', {
+  const cookieOptions = {
     httpOnly: true,
     expires: new Date(0),
-  });
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  };
+  res.cookie('token', '', cookieOptions);
   res.json({ success: true, message: 'Logged out successfully.' });
 });
 

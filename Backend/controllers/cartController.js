@@ -98,6 +98,10 @@ const updateCartItem = asyncHandler(async (req, res) => {
 
   // Check stock
   const product = await Product.findById(item.product);
+  if (!product || !product.isActive) {
+    res.status(404); 
+    throw new Error('This product is no longer available.');
+  }
   const variant = product?.variants.id(item.variantId);
   if (variant && variant.stock < quantity) {
     res.status(400); throw new Error(`Only ${variant.stock} units available.`);
@@ -105,7 +109,7 @@ const updateCartItem = asyncHandler(async (req, res) => {
 
   item.quantity = quantity;
   await cart.save();
-
+  
   res.json({ success: true, message: 'Cart updated.' });
 });
 

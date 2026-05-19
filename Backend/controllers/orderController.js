@@ -169,6 +169,16 @@ const cancelOrder = asyncHandler(async (req, res) => {
     );
   }
 
+  if (order.coupon && order.coupon.code) {
+    await Coupon.findOneAndUpdate(
+      { code: order.coupon.code },
+      { 
+        $inc: { usedCount: -1 },
+        $pull: { usedBy: { user: req.user._id } } 
+      }
+    );
+  }
+
   order.orderStatus = 'cancelled';
   order.cancelReason = req.body.reason || 'Cancelled by customer';
   order.statusHistory.push({ status: 'cancelled', note: order.cancelReason });
